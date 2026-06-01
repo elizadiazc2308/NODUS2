@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #F5F6FA;
+  --foreground: #202224;
+  --card: #FFFFFF;
+  --border: #E0E4EC;
+  --input-bg: #F5F6FA;
+  --muted-foreground: #606770;
+  --primary: #4880FF;
+  --primary-hover: #3568E8;
+  --sidebar-bg: #FFFFFF;
+  --sidebar-active-bg: #4880FF14;
+  --success: #00B69B;
+  --success-bg: #00B69B26;
+  --warning: #FFA756;
+  --warning-bg: #FFA75626;
+  --danger: #EF3826;
+  --danger-bg: #EF382626;
+  --info: #8280FF;
+  --info-bg: #8280FF26;
+  --overlay: #00000066;
+}
+
+.dark {
+  --background: #0F1419;
+  --foreground: #F5F6FA;
+  --card: #1A1F2E;
+  --border: #2A3142;
+  --input-bg: #141820;
+  --muted-foreground: #9CA3AF;
+  --primary: #5B8DEF;
+  --primary-hover: #6D9BF5;
+  --sidebar-bg: #141820;
+  --sidebar-active-bg: #5B8DEF1A;
+  --success: #00D4B5;
+  --success-bg: #00D4B526;
+  --danger: #F87171;
+  --danger-bg: #F8717126;
+  --warning: #FFB86C;
+  --warning-bg: #FFB86C26;
+  --info: #9B99FF;
+  --info-bg: #9B99FF26;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: 'Nunito', sans-serif;
+  background: var(--background);
+  color: var(--foreground);
+  margin: 0;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }

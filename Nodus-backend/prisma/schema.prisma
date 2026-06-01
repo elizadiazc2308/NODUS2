@@ -1,0 +1,325 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model usuarios {
+  id                Int                 @id @default(autoincrement())
+  email             String              @unique
+  password_hash     String
+  nombre            String              @db.VarChar(120)
+  telefono          String?             @db.VarChar(20)
+  avatar_url        String?
+  moneda_default    String              @default("COP") @db.Char(3)
+  zona_horaria      String?             @default("America/Bogota") @db.VarChar(50)
+  idioma            String?             @default("es-CO") @db.VarChar(5)
+  tema_preferido    tema_ui?            @default(System)
+  email_verificado  Boolean?            @default(false)
+  activo            Boolean?            @default(true)
+  ultimo_login      DateTime?           @db.Timestamptz(6)
+  created_at        DateTime?           @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime?           @default(now()) @db.Timestamptz(6)
+  ai_conversaciones ai_conversaciones[]
+  audit_log         audit_log[]
+  categorias        categorias[]
+  contactos         contactos[]
+  cuentas           cuentas[]
+  deudas            deudas[]
+  refresh_tokens    refresh_tokens[]
+  transacciones     transacciones[]
+}
+
+model refresh_tokens {
+  id         Int       @id @default(autoincrement())
+  usuario_id Int
+  token_hash String    @unique
+  expira_en  DateTime  @db.Timestamptz(6)
+  revocado   Boolean?  @default(false)
+  user_agent String?
+  ip_origen  String?   @db.VarChar(45)
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+  usuarios   usuarios  @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model cuentas {
+  id                                                    Int             @id @default(autoincrement())
+  usuario_id                                            Int
+  nombre                                                String          @db.VarChar(60)
+  tipo                                                  tipo_cuenta     @default(Debito)
+  moneda                                                String          @default("COP") @db.Char(3)
+  saldo_inicial                                         Decimal         @default(0) @db.Decimal(15, 2)
+  saldo_actual                                          Decimal         @default(0) @db.Decimal(15, 2)
+  cupo_total                                            Decimal?        @db.Decimal(15, 2)
+  color                                                 String?         @db.VarChar(20)
+  icono                                                 String?         @db.VarChar(40)
+  archivada                                             Boolean?        @default(false)
+  created_at                                            DateTime?       @default(now()) @db.Timestamptz(6)
+  updated_at                                            DateTime?       @default(now()) @db.Timestamptz(6)
+  usuarios                                              usuarios        @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  deudas                                                deudas[]
+  transacciones_destino                                 transacciones[] @relation("cuenta_destino")
+  transacciones_transacciones_cuenta_origen_idTocuentas transacciones[] @relation("transacciones_cuenta_origen_idTocuentas")
+}
+
+model categorias {
+  id               Int             @id @default(autoincrement())
+  usuario_id       Int
+  parent_id        Int?
+  nombre           String          @db.VarChar(60)
+  tipo             tipo_categoria
+  color            String?         @db.VarChar(20)
+  icono            String?         @db.VarChar(40)
+  archivada        Boolean?        @default(false)
+  created_at       DateTime?       @default(now()) @db.Timestamptz(6)
+  categorias       categorias?     @relation("categoriasTocategorias", fields: [parent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  other_categorias categorias[]    @relation("categoriasTocategorias")
+  usuarios         usuarios        @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  transacciones    transacciones[]
+
+  @@index([usuario_id], map: "idx_categorias_usuario")
+}
+
+model transacciones {
+  id                                              Int             @id @default(autoincrement())
+  usuario_id                                      Int
+  tipo                                            tipo_movimiento
+  monto                                           Decimal         @db.Decimal(15, 2)
+  fecha                                           DateTime        @default(dbgenerated("CURRENT_DATE")) @db.Date
+  descripcion                                     String?
+  cuenta_origen_id                                Int?
+  cuenta_destino_id                               Int?
+  categoria_id                                    Int?
+  contacto_id                                     Int?
+  cuota_id                                        Int?
+  metodo                                          metodo_pago?    @default(Transferencia)
+  url_comprobante                                 String?
+  notas                                           String?
+  categorizado_por_ia                             Boolean?        @default(false)
+  confianza_ia                                    Decimal?        @db.Decimal(3, 2)
+  fuente                                          String?         @default("Web") @db.VarChar(15)
+  created_at                                      DateTime?       @default(now()) @db.Timestamptz(6)
+  updated_at                                      DateTime?       @default(now()) @db.Timestamptz(6)
+  cuotas                                          cuotas?         @relation(fields: [cuota_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_trans_cuota")
+  categorias                                      categorias?     @relation(fields: [categoria_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  contactos                                       contactos?      @relation(fields: [contacto_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cuentas_destino                                 cuentas?        @relation("cuenta_destino", fields: [cuenta_destino_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cuentas_transacciones_cuenta_origen_idTocuentas cuentas?        @relation("transacciones_cuenta_origen_idTocuentas", fields: [cuenta_origen_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  usuarios                                        usuarios        @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([categoria_id], map: "idx_trans_categoria")
+  @@index([cuenta_destino_id], map: "idx_trans_cuenta_destino")
+  @@index([cuenta_origen_id], map: "idx_trans_cuenta_origen")
+  @@index([usuario_id, fecha(sort: Desc)], map: "idx_trans_usuario_fecha")
+}
+
+model contactos {
+  id            Int             @id @default(autoincrement())
+  usuario_id    Int
+  nombre        String          @db.VarChar(120)
+  alias         String?         @db.VarChar(60)
+  telefono      String?         @db.VarChar(20)
+  email         String?
+  documento     String?         @db.VarChar(30)
+  notas         String?
+  calificacion  String?         @default("Normal") @db.VarChar(10)
+  activo        Boolean?        @default(true)
+  created_at    DateTime?       @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime?       @default(now()) @db.Timestamptz(6)
+  usuarios      usuarios        @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  deudas        deudas[]
+  transacciones transacciones[]
+}
+
+model deudas {
+  id                 Int                  @id @default(autoincrement())
+  usuario_id         Int
+  contacto_id        Int?
+  rol                rol_deuda
+  descripcion        String?              @db.VarChar(200)
+  monto_capital      Decimal              @db.Decimal(15, 2)
+  tasa_interes       Decimal?             @default(0) @db.Decimal(5, 2)
+  tipo_interes       tipo_interes?        @default(SinInteres)
+  monto_final_manual Decimal?             @db.Decimal(15, 2)
+  num_cuotas         Int?
+  frecuencia_pago    frecuencia?          @default(Mensual)
+  cuenta_origen_id   Int?
+  fecha_inicio       DateTime             @default(dbgenerated("CURRENT_DATE")) @db.Date
+  fecha_fin_estimada DateTime?            @db.Date
+  estado             estado_deuda         @default(Activa)
+  notas              String?
+  created_at         DateTime?            @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime?            @default(now()) @db.Timestamptz(6)
+  cuotas             cuotas[]
+  contactos          contactos?           @relation(fields: [contacto_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cuentas            cuentas?             @relation(fields: [cuenta_origen_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  usuarios           usuarios             @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  reestructuraciones reestructuraciones[]
+
+  @@index([contacto_id], map: "idx_deudas_contacto")
+  @@index([usuario_id, estado], map: "idx_deudas_usuario_estado")
+}
+
+model ai_conversaciones {
+  id          Int           @id @default(autoincrement())
+  usuario_id  Int
+  titulo      String?       @db.VarChar(200)
+  modelo      String?       @db.VarChar(60)
+  archivada   Boolean?      @default(false)
+  created_at  DateTime?     @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime?     @default(now()) @db.Timestamptz(6)
+  usuarios    usuarios      @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  ai_mensajes ai_mensajes[]
+}
+
+model ai_mensajes {
+  id                Int               @id @default(autoincrement())
+  conversacion_id   Int
+  rol               rol_mensaje_ia
+  contenido         String
+  tokens_input      Int?
+  tokens_output     Int?
+  accion_tipo       String?           @db.VarChar(40)
+  accion_payload    Json?
+  created_at        DateTime?         @default(now()) @db.Timestamptz(6)
+  ai_conversaciones ai_conversaciones @relation(fields: [conversacion_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([conversacion_id, created_at], map: "idx_ai_msg_conv")
+}
+
+model audit_log {
+  id               BigInt       @id @default(autoincrement())
+  usuario_id       Int?
+  tabla_afectada   String       @db.VarChar(60)
+  registro_id      Int
+  accion           accion_audit
+  datos_anteriores Json?
+  datos_nuevos     Json?
+  ip_origen        String?      @db.VarChar(45)
+  created_at       DateTime?    @default(now()) @db.Timestamptz(6)
+  usuarios         usuarios?    @relation(fields: [usuario_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([tabla_afectada, created_at(sort: Desc)], map: "idx_audit_tabla_fecha")
+  @@index([usuario_id, created_at(sort: Desc)], map: "idx_audit_usuario")
+}
+
+model cuotas {
+  id                      Int             @id @default(autoincrement())
+  deuda_id                Int
+  numero_cuota            Int
+  monto_esperado_capital  Decimal         @db.Decimal(15, 2)
+  monto_esperado_interes  Decimal         @default(0) @db.Decimal(15, 2)
+  saldo_capital_pendiente Decimal         @db.Decimal(15, 2)
+  fecha_vencimiento       DateTime        @db.Date
+  estado                  estado_cuota?   @default(Pendiente)
+  notas                   String?
+  created_at              DateTime?       @default(now()) @db.Timestamptz(6)
+  deudas                  deudas          @relation(fields: [deuda_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  transacciones           transacciones[]
+
+  @@unique([deuda_id, numero_cuota])
+  @@index([deuda_id, estado], map: "idx_cuotas_deuda_estado")
+}
+
+model reestructuraciones {
+  id                 Int       @id @default(autoincrement())
+  deuda_id           Int
+  motivo             String
+  tasa_anterior      Decimal?  @db.Decimal(5, 2)
+  tasa_nueva         Decimal?  @db.Decimal(5, 2)
+  capital_anterior   Decimal?  @db.Decimal(15, 2)
+  capital_nuevo      Decimal?  @db.Decimal(15, 2)
+  condiciones_nuevas String?
+  created_at         DateTime? @default(now()) @db.Timestamptz(6)
+  deudas             deudas    @relation(fields: [deuda_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+enum accion_audit {
+  INSERT
+  UPDATE
+  DELETE
+}
+
+enum estado_cuota {
+  Pendiente
+  Pagada
+  Parcial
+  Vencida
+  Reprogramada
+  Anulada
+}
+
+enum estado_deuda {
+  Activa
+  Saldada
+  Reestructurada
+  Castigada
+  Cancelada
+}
+
+enum frecuencia {
+  Diaria
+  Semanal
+  Quincenal
+  Mensual
+  Bimestral
+  Trimestral
+  Semestral
+  Anual
+  Unica
+  Personalizada
+}
+
+enum metodo_pago {
+  Efectivo
+  Transferencia
+  Consignacion
+  Tarjeta
+  Otro
+}
+
+enum rol_deuda {
+  Acreedor
+  Deudor
+}
+
+enum rol_mensaje_ia {
+  user
+  assistant
+  system
+}
+
+enum tema_ui {
+  Light
+  Dark
+  System
+}
+
+enum tipo_categoria {
+  Ingreso
+  Gasto
+}
+
+enum tipo_cuenta {
+  Efectivo
+  Debito
+  Credito
+  Ahorro
+  Inversion
+  Otro
+}
+
+enum tipo_interes {
+  Simple
+  Compuesto
+  SinInteres
+}
+
+enum tipo_movimiento {
+  Ingreso
+  Gasto
+  Transferencia
+}
